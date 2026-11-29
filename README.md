@@ -57,9 +57,11 @@ Katalog adalah aplikasi mobile katalog produk dagangan pribadi yang dibangun men
    cd /home/faazamu/PROJECTS/katalog
    ```
 
-2. Jalankan aplikasi:
+2. Jalankan aplikasi dengan tunnel ngrok:
    ```bash
-   npx expo start
+   npx expo start --tunnel
+   # atau cukup:
+   npm start
    ```
 
 3. Buka di perangkat:
