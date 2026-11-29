@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Product, ProductFormData } from '../types';
+import { Product, ProductFormData, DEFAULT_CATEGORIES } from '../types';
 import { saveImagePermanently, deleteProductImages } from '../services/imageService';
 
 const STORAGE_KEY = '@katalog_products_v1';
+const CATEGORIES_STORAGE_KEY = '@katalog_categories_v1';
+
+const INITIAL_CATEGORIES = DEFAULT_CATEGORIES.filter((c) => c !== 'Semua');
 
 const INITIAL_PRODUCTS: Product[] = [
   {
@@ -46,10 +49,12 @@ const INITIAL_PRODUCTS: Product[] = [
 
 interface CatalogState {
   products: Product[];
+  categories: string[];
   isLoading: boolean;
   searchQuery: string;
   selectedCategory: string;
   loadProducts: () => Promise<void>;
+  loadCategories: () => Promise<void>;
   setSearchQuery: (query: string) => void;
   setSelectedCategory: (category: string) => void;
   getProduct: (id: string) => Product | undefined;
@@ -57,18 +62,38 @@ interface CatalogState {
   updateProduct: (id: string, updates: Partial<ProductFormData>) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   reorderProducts: (fromId: string, toId: string) => Promise<void>;
+  // Category CRUD
+  addCategory: (name: string) => Promise<boolean>;
+  updateCategory: (oldName: string, newName: string) => Promise<boolean>;
+  deleteCategory: (name: string) => Promise<boolean>;
   exportBackup: () => Promise<string>;
   importBackup: (backupJson: string) => Promise<boolean>;
 }
 
 export const useCatalogStore = create<CatalogState>((set, get) => ({
   products: [],
+  categories: INITIAL_CATEGORIES,
   isLoading: true,
   searchQuery: '',
   selectedCategory: 'Semua',
 
+  loadCategories: async () => {
+    try {
+      const stored = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
+      if (stored) {
+        set({ categories: JSON.parse(stored) });
+      } else {
+        await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(INITIAL_CATEGORIES));
+        set({ categories: INITIAL_CATEGORIES });
+      }
+    } catch {
+      set({ categories: INITIAL_CATEGORIES });
+    }
+  },
+
   loadProducts: async () => {
     try {
+      await get().loadCategories();
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
       if (stored) {
         const loaded: Product[] = JSON.parse(stored);
@@ -93,7 +118,6 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
     const newId = `prod-${Date.now()}`;
     const now = new Date().toISOString();
 
-    // Salin dan simpan semua gambar secara permanen ke folder lokal aplikasi
     const permanentImages: string[] = [];
     for (const imgUri of data.images) {
       const savedUri = await saveImagePermanently(imgUri, newId);
@@ -151,9 +175,7 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
   },
 
   deleteProduct: async (id: string) => {
-    // Hapus berkas gambar produk di sistem berkas lokal
     await deleteProductImages(id);
-
     const updated = get().products.filter((p) => p.id !== id);
     set({ products: updated });
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
@@ -171,11 +193,59 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   },
 
+  // Category CRUD
+  addCategory: async (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    if (get().categories.includes(trimmed)) return false;
+
+    const nextCategories = [...get().categories, trimmed];
+    set({ categories: nextCategories });
+    await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(nextCategories));
+    return true;
+  },
+
+  updateCategory: async (oldName: string, newName: string) => {
+    const trimmed = newName.trim();
+    if (!trimmed || oldName === trimmed) return false;
+
+    const nextCategories = get().categories.map((c) => (c === oldName ? trimmed : c));
+    // Update products using the old category name
+    const updatedProducts = get().products.map((p) =>
+      p.category === oldName ? { ...p, category: trimmed } : p
+    );
+
+    set({ categories: nextCategories, products: updatedProducts });
+    await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(nextCategories));
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProducts));
+    return true;
+  },
+
+  deleteCategory: async (name: string) => {
+    if (get().categories.length <= 1) return false;
+    const nextCategories = get().categories.filter((c) => c !== name);
+    // Move affected products to the first available category or 'Lainnya'
+    const fallbackCategory = nextCategories[0] || 'Lainnya';
+    const updatedProducts = get().products.map((p) =>
+      p.category === name ? { ...p, category: fallbackCategory } : p
+    );
+
+    set({
+      categories: nextCategories,
+      products: updatedProducts,
+      selectedCategory: get().selectedCategory === name ? 'Semua' : get().selectedCategory,
+    });
+    await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(nextCategories));
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProducts));
+    return true;
+  },
+
   exportBackup: async () => {
     const data = {
       appName: 'Katalog',
       version: 1,
       exportedAt: new Date().toISOString(),
+      categories: get().categories,
       products: get().products,
     };
     return JSON.stringify(data, null, 2);
@@ -187,6 +257,10 @@ export const useCatalogStore = create<CatalogState>((set, get) => ({
       if (parsed && Array.isArray(parsed.products)) {
         set({ products: parsed.products });
         await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(parsed.products));
+        if (Array.isArray(parsed.categories)) {
+          set({ categories: parsed.categories });
+          await AsyncStorage.setItem(CATEGORIES_STORAGE_KEY, JSON.stringify(parsed.categories));
+        }
         return true;
       }
       return false;

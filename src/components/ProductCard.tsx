@@ -11,7 +11,7 @@ import {
 import { Trash2, Edit3, Share2, ShoppingBag } from 'lucide-react-native';
 import { Colors, Radius } from '../constants/theme';
 import { Product } from '../types';
-import { formatRupiah } from '../services/shareService';
+import { formatPriceWithCurrency } from '../services/shareService';
 
 interface ProductCardProps {
   product: Product;
@@ -320,7 +320,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </View>
 
             <Text style={styles.priceText}>
-              Rp {formatRupiah(product.price)}
+              {formatPriceWithCurrency(product.price)}
             </Text>
           </View>
 

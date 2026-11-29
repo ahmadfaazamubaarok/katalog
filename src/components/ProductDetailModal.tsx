@@ -18,7 +18,7 @@ import { Product } from '../types';
 import { SlideBottomSheet } from './SlideBottomSheet';
 import { DuolingoButton } from './DuolingoButton';
 import {
-  formatRupiah,
+  formatPriceWithCurrency,
   copyAllProductInfo,
   shareProduct,
 } from '../services/shareService';
@@ -139,7 +139,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </View>
 
           <Text style={styles.productTitle}>{target.name}</Text>
-          <Text style={styles.productPrice}>Rp {formatRupiah(target.price)}</Text>
+          <Text style={styles.productPrice}>{formatPriceWithCurrency(target.price)}</Text>
         </Pressable>
 
         {/* Deskripsi Produk: Ketuk tahan deskripsi untuk salin semua info */}

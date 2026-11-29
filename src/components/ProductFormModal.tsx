@@ -17,14 +17,14 @@ import {
   Check,
 } from 'lucide-react-native';
 import { Colors, Radius, Typography } from '../constants/theme';
-import { Product, ProductFormData, DEFAULT_CATEGORIES } from '../types';
+import { Product, ProductFormData } from '../types';
 import { SlideBottomSheet } from './SlideBottomSheet';
 import { FloatingInput } from './FloatingInput';
 import { DuolingoButton } from './DuolingoButton';
 import { pickImagesFromGallery, captureImageFromCamera } from '../services/imageService';
 import { formatRupiah } from '../services/shareService';
-
-const FORM_CATEGORIES = DEFAULT_CATEGORIES.filter((c) => c !== 'Semua');
+import { useCatalogStore } from '../stores/catalogStore';
+import { useSettingsStore } from '../stores/settingsStore';
 
 interface ProductFormModalProps {
   visible: boolean;
@@ -41,8 +41,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const storeCategories = useCatalogStore((state) => state.categories);
+  const currencySymbol = useSettingsStore((state) => state.currencySymbol);
+  const formCategories = (storeCategories && storeCategories.length > 0)
+    ? storeCategories
+    : ['Pakaian', 'Sepatu', 'Aksesoris', 'Elektronik', 'Lainnya'];
+
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Pakaian');
+  const [category, setCategory] = useState(formCategories[0] || 'Lainnya');
   const [priceStr, setPriceStr] = useState('');
   const [stockStr, setStockStr] = useState('');
   const [description, setDescription] = useState('');
@@ -54,7 +60,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
     if (visible) {
       if (mode === 'edit' && initialProduct) {
         setName(initialProduct.name);
-        setCategory(initialProduct.category || 'Pakaian');
+        setCategory(initialProduct.category || formCategories[0] || 'Lainnya');
         setPriceStr(initialProduct.price ? initialProduct.price.toString() : '');
         setStockStr(
           initialProduct.stock !== undefined && initialProduct.stock !== null
@@ -66,7 +72,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         setPrimaryImageIndex(initialProduct.primaryImageIndex || 0);
       } else {
         setName('');
-        setCategory('Pakaian');
+        setCategory(formCategories[0] || 'Lainnya');
         setPriceStr('');
         setStockStr('');
         setDescription('');
@@ -74,7 +80,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         setPrimaryImageIndex(0);
       }
     }
-  }, [visible, mode, initialProduct]);
+  }, [visible, mode, initialProduct, storeCategories]);
 
   const handlePickGallery = async () => {
     const picked = await pickImagesFromGallery();
@@ -171,7 +177,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryChipsScroll}
         >
-          {FORM_CATEGORIES.map((cat) => {
+          {formCategories.map((cat) => {
             const isSelected = category === cat;
             return (
               <TouchableOpacity
@@ -200,11 +206,11 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         <View style={styles.rowTwoCols}>
           <View style={{ flex: 1.2, marginRight: 8 }}>
             <FloatingInput
-              label="HARGA (RP) *"
+              label={`HARGA (${currencySymbol.trim()}) *`}
               value={priceStr ? formatRupiah(parseInt(priceStr.replace(/[^0-9]/g, '') || '0', 10)) : ''}
               onChangeText={(text) => setPriceStr(text.replace(/[^0-9]/g, ''))}
               keyboardType="numeric"
-              prefix="Rp "
+              prefix={`${currencySymbol} `}
             />
           </View>
 

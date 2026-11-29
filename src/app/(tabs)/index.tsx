@@ -10,29 +10,27 @@ import {
   ScrollView,
   Animated,
   StatusBar,
-  Alert,
 } from 'react-native';
-import { Search, Plus, Download, Upload } from 'lucide-react-native';
-import * as Clipboard from 'expo-clipboard';
+import { Search, Plus } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Radius, Typography } from '../constants/theme';
-import { useCatalogStore } from '../stores/catalogStore';
-import { Product, DEFAULT_CATEGORIES } from '../types';
-import { ProductCard } from '../components/ProductCard';
-import { ProductFormModal } from '../components/ProductFormModal';
-import { ProductDetailModal } from '../components/ProductDetailModal';
-import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
-import { SlideBottomSheet } from '../components/SlideBottomSheet';
-import { DuolingoButton } from '../components/DuolingoButton';
-import { shareProduct } from '../services/shareService';
+import { Colors, Radius, Typography } from '../../constants/theme';
+import { useCatalogStore } from '../../stores/catalogStore';
+import { Product } from '../../types';
+import { ProductCard } from '../../components/ProductCard';
+import { ProductFormModal } from '../../components/ProductFormModal';
+import { ProductDetailModal } from '../../components/ProductDetailModal';
+import { DeleteConfirmModal } from '../../components/DeleteConfirmModal';
+import { shareProduct } from '../../services/shareService';
 
-const CARD_SLOT = 106; // Tinggi ProductCard (94) + marginBottom (12)
+const CARD_SLOT = 106; // ProductCard height (94) + marginBottom (12)
 
 export default function CatalogHomeScreen() {
   const insets = useSafeAreaInsets();
   const {
     products,
+    categories,
     loadProducts,
+    loadCategories,
     searchQuery,
     setSearchQuery,
     selectedCategory,
@@ -41,8 +39,6 @@ export default function CatalogHomeScreen() {
     updateProduct,
     deleteProduct,
     reorderProducts,
-    exportBackup,
-    importBackup,
   } = useCatalogStore();
 
   // Modal states
@@ -50,8 +46,6 @@ export default function CatalogHomeScreen() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
-  const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
-  const [importText, setImportText] = useState('');
 
   // Reorder Drag & Drop states
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
@@ -63,7 +57,10 @@ export default function CatalogHomeScreen() {
 
   useEffect(() => {
     loadProducts();
+    loadCategories();
   }, []);
+
+  const allCategoryChips = ['Semua', ...(categories || [])];
 
   const filteredProducts = products.filter((p) => {
     const matchesSearch =
@@ -78,7 +75,6 @@ export default function CatalogHomeScreen() {
     return matchesSearch && matchesCategory;
   });
 
-  // Pastikan shift animation value tersedia untuk setiap baris
   while (shiftAnims.length < filteredProducts.length) {
     shiftAnims.push(new Animated.Value(0));
   }
@@ -100,44 +96,30 @@ export default function CatalogHomeScreen() {
     const curDrag = draggingIndexRef.current;
     if (curDrag === null) return;
 
-    let slotOffset = 0;
-    if (dy > 30) {
-      slotOffset = Math.max(1, Math.round((dy - 30) / CARD_SLOT) + 1);
-    } else if (dy < -30) {
-      slotOffset = Math.min(-1, Math.round((dy + 30) / CARD_SLOT) - 1);
-    }
-    const newHover = Math.max(0, Math.min(filteredProducts.length - 1, curDrag + slotOffset));
+    placeholderAnim.setValue(dy);
 
-    if (newHover !== hoverIndexRef.current) {
-      hoverIndexRef.current = newHover;
-      setHoverIndex(newHover);
+    const shift = Math.round(dy / CARD_SLOT);
+    const targetIdx = Math.max(0, Math.min(filteredProducts.length - 1, curDrag + shift));
 
-      const targetPlaceholderY = (newHover - curDrag) * CARD_SLOT;
-      Animated.spring(placeholderAnim, {
-        toValue: targetPlaceholderY,
-        useNativeDriver: true,
-        bounciness: 4,
-      }).start();
+    if (targetIdx !== hoverIndexRef.current) {
+      hoverIndexRef.current = targetIdx;
+      setHoverIndex(targetIdx);
 
       filteredProducts.forEach((_, i) => {
         if (i === curDrag) return;
-        let targetShift = 0;
-        if (curDrag < newHover) {
-          if (i > curDrag && i <= newHover) {
-            targetShift = -CARD_SLOT;
-          }
-        } else if (curDrag > newHover) {
-          if (i >= newHover && i < curDrag) {
-            targetShift = CARD_SLOT;
-          }
+        let toValue = 0;
+        if (curDrag < targetIdx) {
+          if (i > curDrag && i <= targetIdx) toValue = -CARD_SLOT;
+        } else if (curDrag > targetIdx) {
+          if (i >= targetIdx && i < curDrag) toValue = CARD_SLOT;
         }
-        if (shiftAnims[i]) {
-          Animated.spring(shiftAnims[i], {
-            toValue: targetShift,
-            useNativeDriver: true,
-            bounciness: 4,
-          }).start();
-        }
+
+        Animated.spring(shiftAnims[i], {
+          toValue,
+          useNativeDriver: true,
+          bounciness: 4,
+          speed: 16,
+        }).start();
       });
     }
   };
@@ -145,6 +127,7 @@ export default function CatalogHomeScreen() {
   const handleDragEnd = () => {
     const fromIdx = draggingIndexRef.current;
     const toIdx = hoverIndexRef.current;
+
     if (fromIdx !== null && toIdx !== null && fromIdx !== toIdx) {
       const fromItem = filteredProducts[fromIdx];
       const toItem = filteredProducts[toIdx];
@@ -170,31 +153,6 @@ export default function CatalogHomeScreen() {
     setHoverIndex(null);
   };
 
-  const handleExport = async () => {
-    const json = await exportBackup();
-    await Clipboard.setStringAsync(json);
-    Alert.alert(
-      'Cadangan Berhasil Disalin',
-      'Data cadangan JSON seluruh produk Anda telah disalin ke papan klip.'
-    );
-  };
-
-  const handleImport = async () => {
-    if (!importText.trim()) {
-      Alert.alert('Data Kosong', 'Tempel teks cadangan JSON terlebih dahulu.');
-      return;
-    }
-    const success = await importBackup(importText.trim());
-    if (success) {
-      setIsBackupModalOpen(false);
-      setImportText('');
-      Alert.alert('Berhasil', 'Seluruh data produk berhasil dipulihkan.');
-      loadProducts();
-    } else {
-      Alert.alert('Gagal', 'Format data cadangan JSON tidak valid.');
-    }
-  };
-
   return (
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
@@ -205,18 +163,9 @@ export default function CatalogHomeScreen() {
           <View>
             <Text style={styles.brandTitle}>Katalog</Text>
             <Text style={styles.brandSubtitle}>
-              {products.length} Produk Tersedia
+              {filteredProducts.length} {filteredProducts.length === products.length ? 'Produk Tersedia' : 'Produk Ditemukan'}
             </Text>
           </View>
-
-          {/* Tombol Cadangan Data */}
-          <TouchableOpacity
-            style={styles.backupHeaderBtn}
-            onPress={() => setIsBackupModalOpen(true)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Download size={18} color={Colors.charcoal} />
-          </TouchableOpacity>
         </View>
 
         {/* Search Bar */}
@@ -237,7 +186,7 @@ export default function CatalogHomeScreen() {
           <FlatList
             horizontal
             showsHorizontalScrollIndicator={false}
-            data={DEFAULT_CATEGORIES}
+            data={allCategoryChips}
             keyExtractor={(item) => item}
             contentContainerStyle={styles.chipsList}
             renderItem={({ item }) => {
@@ -285,7 +234,7 @@ export default function CatalogHomeScreen() {
           </View>
         ) : (
           <View style={styles.relativeListWrapper}>
-            {/* Bayangan Transparan saat kartu digeser (Drag & Drop Reorder) */}
+            {/* Bayangan saat kartu digeser */}
             {draggingIndex !== null && (
               <Animated.View
                 pointerEvents="none"
@@ -298,32 +247,47 @@ export default function CatalogHomeScreen() {
                 ]}
               >
                 <View style={styles.placeholderInner}>
-                  <Text style={styles.placeholderText}>Lepas di sini</Text>
+                  <Text style={styles.placeholderText}>Lepaskan untuk memindahkan posisi</Text>
                 </View>
               </Animated.View>
             )}
 
-            {filteredProducts.map((item, index) => (
-              <ProductCard
-                key={item.id}
-                product={item}
-                index={index}
-                totalItems={filteredProducts.length}
-                shiftY={shiftAnims[index]}
-                onDragStart={(idx) => handleDragStart(idx)}
-                onDragMove={(dy) => handleDragMove(dy)}
-                onDragEnd={() => handleDragEnd()}
-                onPress={() => setSelectedProduct(item)}
-                onEdit={() => setEditingProduct(item)}
-                onDelete={() => setDeletingProduct(item)}
-                onShare={() => shareProduct(item)}
-              />
-            ))}
+            {filteredProducts.map((item, index) => {
+              const isDragging = draggingIndex === index;
+              const shiftStyle = shiftAnims[index]
+                ? { transform: [{ translateY: shiftAnims[index] }] }
+                : undefined;
+
+              return (
+                <Animated.View
+                  key={item.id}
+                  style={[
+                    styles.cardWrapper,
+                    shiftStyle,
+                    isDragging && styles.draggingCardWrapper,
+                  ]}
+                >
+                  <ProductCard
+                    product={item}
+                    index={index}
+                    totalItems={filteredProducts.length}
+                    onPress={() => setSelectedProduct(item)}
+                    onEdit={() => setEditingProduct(item)}
+                    onDelete={() => setDeletingProduct(item)}
+                    onShare={() => shareProduct(item)}
+                    onDragStart={() => handleDragStart(index)}
+                    onDragMove={handleDragMove}
+                    onDragEnd={handleDragEnd}
+                    shiftY={shiftAnims[index]}
+                  />
+                </Animated.View>
+              );
+            })}
           </View>
         )}
       </ScrollView>
 
-      {/* FAB: Tombol Tambah Produk dengan Efek 3D Duolingo */}
+      {/* FAB: Tambah Produk Baru */}
       <Pressable
         style={({ pressed }) => [
           styles.fabBtn,
@@ -378,56 +342,12 @@ export default function CatalogHomeScreen() {
         onConfirmDelete={async () => {
           if (deletingProduct) {
             await deleteProduct(deletingProduct.id);
-            if (selectedProduct?.id === deletingProduct.id) {
+            if (selectedProduct && selectedProduct.id === deletingProduct.id) {
               setSelectedProduct(null);
             }
           }
         }}
       />
-
-      {/* Modal Cadangan & Pulihkan Data */}
-      <SlideBottomSheet
-        visible={isBackupModalOpen}
-        title="Cadangan & Impor Data"
-        onClose={() => {
-          setIsBackupModalOpen(false);
-          setImportText('');
-        }}
-        maxHeight="65%"
-      >
-        <View style={styles.backupContainer}>
-          <Text style={styles.backupDesc}>
-            Simpan data katalog Anda atau pulihkan dari cadangan JSON sebelumnya.
-          </Text>
-
-          <DuolingoButton
-            variant="secondary"
-            title="Salin Cadangan JSON"
-            icon={<Download size={18} color={Colors.paperWhite} />}
-            onPress={handleExport}
-            height={48}
-            style={{ marginBottom: 14 }}
-          />
-
-          <TextInput
-            style={styles.backupInput}
-            placeholder="Tempel teks JSON cadangan di sini untuk impor..."
-            placeholderTextColor={Colors.pencilGray}
-            value={importText}
-            onChangeText={setImportText}
-            multiline
-            numberOfLines={4}
-          />
-
-          <DuolingoButton
-            variant="primary"
-            title="Impor Data Cadangan"
-            icon={<Upload size={18} color={Colors.paperWhite} />}
-            onPress={handleImport}
-            height={48}
-          />
-        </View>
-      </SlideBottomSheet>
     </View>
   );
 }
@@ -435,133 +355,133 @@ export default function CatalogHomeScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.paperWhite,
+    backgroundColor: Colors.surface,
   },
   fixedHeader: {
     backgroundColor: Colors.paperWhite,
-    borderBottomWidth: 1,
+    borderBottomWidth: 1.5,
     borderBottomColor: Colors.borderLight,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
     zIndex: 10,
   },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
     marginBottom: 12,
   },
   brandTitle: {
+    ...Typography.titleMedium,
     fontSize: 24,
-    fontWeight: '800',
     color: Colors.charcoal,
+    letterSpacing: -0.5,
   },
   brandSubtitle: {
+    ...Typography.caption,
     fontSize: 12,
-    fontWeight: '600',
     color: Colors.pencilGray,
-    marginTop: 2,
-  },
-  backupHeaderBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#f0f2f5',
-    justifyContent: 'center',
-    alignItems: 'center',
+    fontWeight: '700',
+    marginTop: 1,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: Radius.button,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
     paddingHorizontal: 12,
-    marginHorizontal: 20,
-    height: 42,
+    height: 44,
     marginBottom: 12,
   },
   searchInput: {
     flex: 1,
     marginLeft: 8,
+    ...Typography.body,
     fontSize: 14,
     color: Colors.charcoal,
-    fontWeight: '500',
+    paddingVertical: 0,
   },
   chipsContainer: {
-    marginBottom: 10,
+    marginLeft: -16,
+    marginRight: -16,
   },
   chipsList: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     gap: 8,
   },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 6,
-    borderRadius: Radius.md,
+    borderRadius: Radius.pill,
     borderWidth: 1.5,
   },
   chipActive: {
-    backgroundColor: '#edf7e5',
-    borderColor: Colors.eagerGreen,
+    backgroundColor: Colors.sparkBlue,
+    borderColor: Colors.sparkBlueDark,
   },
   chipInactive: {
     backgroundColor: Colors.paperWhite,
-    borderColor: Colors.border,
+    borderColor: Colors.borderLight,
   },
   chipText: {
-    fontSize: 13,
-    fontWeight: '600',
+    ...Typography.caption,
+    fontSize: 12,
+    fontWeight: '700',
     color: Colors.pencilGray,
   },
   chipTextActive: {
-    color: Colors.eagerGreenDark,
-    fontWeight: '700',
+    color: Colors.paperWhite,
   },
   scrollList: {
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
+    padding: 16,
+    paddingTop: 16,
   },
   relativeListWrapper: {
     position: 'relative',
-    width: '100%',
+  },
+  cardWrapper: {
+    marginBottom: 12,
+  },
+  draggingCardWrapper: {
+    opacity: 0.15,
   },
   placeholderCard: {
     position: 'absolute',
     left: 0,
     right: 0,
     height: 94,
-    zIndex: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
+    zIndex: 99,
   },
   placeholderInner: {
-    width: '100%',
-    height: '100%',
-    borderRadius: Radius.button,
+    flex: 1,
+    backgroundColor: 'rgba(88, 204, 2, 0.12)',
     borderWidth: 2,
     borderColor: Colors.eagerGreen,
     borderStyle: 'dashed',
-    backgroundColor: 'rgba(88, 204, 2, 0.08)',
+    borderRadius: Radius.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
   placeholderText: {
-    fontSize: 14,
-    fontWeight: '700',
+    ...Typography.caption,
     color: Colors.eagerGreenDark,
+    fontWeight: '700',
   },
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 60,
+    paddingVertical: 64,
     paddingHorizontal: 24,
   },
   emptyTitle: {
-    ...Typography.headline,
+    ...Typography.titleMedium,
     fontSize: 18,
     color: Colors.charcoal,
     marginBottom: 6,
@@ -603,28 +523,5 @@ const styles = StyleSheet.create({
   fabBtnPressed: {
     borderBottomWidth: 1,
     transform: [{ translateY: 3 }],
-  },
-  backupContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 24,
-  },
-  backupDesc: {
-    fontSize: 14,
-    color: Colors.pencilGray,
-    lineHeight: 20,
-    marginBottom: 14,
-  },
-  backupInput: {
-    backgroundColor: '#f7f9fa',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: Radius.button,
-    padding: 12,
-    fontSize: 13,
-    color: Colors.charcoal,
-    height: 90,
-    textAlignVertical: 'top',
-    marginBottom: 14,
   },
 });
