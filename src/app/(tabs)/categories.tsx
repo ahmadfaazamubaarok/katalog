@@ -102,19 +102,8 @@ export default function CategoriesScreen() {
 
       {/* Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 20) }]}>
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={styles.title}>Kategori</Text>
-            <Text style={styles.subtitle}>{categories.length} Kategori Tersedia</Text>
-          </View>
-          <TouchableOpacity
-            style={styles.addHeaderBtn}
-            onPress={handleOpenAdd}
-            activeOpacity={0.8}
-          >
-            <Plus size={20} color={Colors.paperWhite} strokeWidth={2.8} />
-          </TouchableOpacity>
-        </View>
+        <Text style={styles.title}>Kategori</Text>
+        <Text style={styles.subtitle}>{categories.length} Kategori Tersedia</Text>
       </View>
 
       {/* Daftar Kategori */}
@@ -241,11 +230,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 14,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
   title: {
     ...Typography.titleMedium,
     fontSize: 24,
@@ -260,17 +244,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
-  },
-  addHeaderBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.eagerGreen,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.eagerGreenDark,
-    borderBottomWidth: 3,
   },
   scrollView: {
     flex: 1,

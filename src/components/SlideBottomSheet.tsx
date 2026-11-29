@@ -105,7 +105,10 @@ export const SlideBottomSheet: React.FC<SlideBottomSheetProps> = ({
       onRequestClose={handleClose}
       statusBarTranslucent
     >
-      <View style={styles.container}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.container}
+      >
         {/* Backdrop dengan efek blur */}
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: backdropOpacity }]}>
           <BlurView intensity={35} tint="dark" style={StyleSheet.absoluteFill}>
@@ -154,14 +157,11 @@ export const SlideBottomSheet: React.FC<SlideBottomSheetProps> = ({
             </TouchableOpacity>
           </View>
 
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.contentWrapper}
-          >
+          <View style={styles.contentWrapper}>
             {children}
-          </KeyboardAvoidingView>
+          </View>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 };

@@ -97,7 +97,6 @@ export default function SettingsScreen() {
       {/* Header */}
       <View style={[styles.header, { paddingTop: Math.max(insets.top + 8, 20) }]}>
         <Text style={styles.title}>Pengaturan</Text>
-        <Text style={styles.subtitle}>Preferensi & Data Aplikasi</Text>
       </View>
 
       <ScrollView
@@ -119,14 +118,12 @@ export default function SettingsScreen() {
             <View style={[styles.iconBox, { backgroundColor: 'rgba(255, 150, 0, 0.12)' }]}>
               <Coins size={22} color={Colors.warning} />
             </View>
-            <View>
-              <Text style={styles.cardItemTitle}>Mata Uang Aplikasi</Text>
-              <Text style={styles.cardItemValue}>
-                {currencyCode} ({currencySymbol}) • Contoh: {formatPriceWithCurrency(150000)}
-              </Text>
-            </View>
+            <Text style={styles.cardItemTitle}>Mata Uang</Text>
           </View>
-          <ChevronRight size={20} color={Colors.pencilGray} />
+          <View style={styles.cardItemRightRow}>
+            <Text style={styles.cardItemValue}>{currencyCode} ({currencySymbol})</Text>
+            <ChevronRight size={18} color={Colors.pencilGray} />
+          </View>
         </TouchableOpacity>
 
         {/* SEKSI 2: CADANGAN & PEMULIHAN DATA */}
@@ -141,14 +138,9 @@ export default function SettingsScreen() {
               <View style={[styles.iconBox, { backgroundColor: 'rgba(88, 204, 2, 0.12)' }]}>
                 <Download size={20} color={Colors.eagerGreen} />
               </View>
-              <View>
-                <Text style={styles.cardItemTitle}>Salin Cadangan JSON</Text>
-                <Text style={styles.cardItemDesc}>
-                  Ekspor semua produk & kategori ke clipboard
-                </Text>
-              </View>
+              <Text style={styles.cardItemTitle}>Cadangan Data (Ekspor)</Text>
             </View>
-            <ChevronRight size={20} color={Colors.pencilGray} />
+            <ChevronRight size={18} color={Colors.pencilGray} />
           </TouchableOpacity>
 
           <View style={styles.divider} />
@@ -162,14 +154,9 @@ export default function SettingsScreen() {
               <View style={[styles.iconBox, { backgroundColor: 'rgba(28, 176, 246, 0.12)' }]}>
                 <Upload size={20} color={Colors.sparkBlue} />
               </View>
-              <View>
-                <Text style={styles.cardItemTitle}>Pulihkan dari Cadangan</Text>
-                <Text style={styles.cardItemDesc}>
-                  Impor data produk dari teks JSON
-                </Text>
-              </View>
+              <Text style={styles.cardItemTitle}>Pulihkan Data (Impor)</Text>
             </View>
-            <ChevronRight size={20} color={Colors.pencilGray} />
+            <ChevronRight size={18} color={Colors.pencilGray} />
           </TouchableOpacity>
         </View>
 
@@ -181,11 +168,9 @@ export default function SettingsScreen() {
               <View style={[styles.iconBox, { backgroundColor: 'rgba(175, 175, 175, 0.15)' }]}>
                 <Info size={20} color={Colors.charcoal} />
               </View>
-              <View>
-                <Text style={styles.cardItemTitle}>Versi Aplikasi</Text>
-                <Text style={styles.cardItemDesc}>Katalog v1.1.0 (Produksi)</Text>
-              </View>
+              <Text style={styles.cardItemTitle}>Versi Aplikasi</Text>
             </View>
+            <Text style={styles.badgeText}>v1.1.0</Text>
           </View>
 
           <View style={styles.divider} />
@@ -195,13 +180,9 @@ export default function SettingsScreen() {
               <View style={[styles.iconBox, { backgroundColor: 'rgba(88, 204, 2, 0.12)' }]}>
                 <ShieldCheck size={20} color={Colors.eagerGreen} />
               </View>
-              <View>
-                <Text style={styles.cardItemTitle}>Penyimpanan Lokal Mandiri</Text>
-                <Text style={styles.cardItemDesc}>
-                  Semua gambar & data tersimpan aman di perangkat Anda
-                </Text>
-              </View>
+              <Text style={styles.cardItemTitle}>Penyimpanan Lokal</Text>
             </View>
+            <Text style={styles.badgeTextActive}>Tersimpan Mandiri</Text>
           </View>
         </View>
       </ScrollView>
@@ -346,15 +327,6 @@ const styles = StyleSheet.create({
     color: Colors.charcoal,
     letterSpacing: -0.5,
   },
-  subtitle: {
-    ...Typography.caption,
-    fontSize: 12,
-    color: Colors.pencilGray,
-    fontWeight: '700',
-    marginTop: 2,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
   scrollView: {
     flex: 1,
   },
@@ -420,7 +392,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: Colors.charcoal,
-    marginBottom: 2,
+  },
+  cardItemRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   cardItemValue: {
     ...Typography.caption,
@@ -428,10 +404,17 @@ const styles = StyleSheet.create({
     color: Colors.eagerGreenDark,
     fontWeight: '700',
   },
-  cardItemDesc: {
+  badgeText: {
+    ...Typography.caption,
+    fontSize: 13,
+    color: Colors.pencilGray,
+    fontWeight: '700',
+  },
+  badgeTextActive: {
     ...Typography.caption,
     fontSize: 12,
-    color: Colors.pencilGray,
+    color: Colors.eagerGreenDark,
+    fontWeight: '700',
   },
   modalScroll: {
     flexGrow: 0,

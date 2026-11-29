@@ -161,6 +161,8 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         style={styles.contentScroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={true}
       >
         {/* Nama Produk */}
         <FloatingInput
@@ -341,7 +343,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 40,
+    paddingBottom: 80,
   },
   sectionCaption: {
     fontSize: 12,
