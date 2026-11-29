@@ -6,16 +6,10 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
-  Dimensions,
-  FlatList,
+  Pressable,
 } from 'react-native';
 import {
-  Edit3,
-  Trash2,
-  MessageCircle,
   Share2,
-  Copy,
-  Check,
   ShoppingBag,
   Package,
 } from 'lucide-react-native';
@@ -25,27 +19,20 @@ import { SlideBottomSheet } from './SlideBottomSheet';
 import { DuolingoButton } from './DuolingoButton';
 import {
   formatRupiah,
-  copyProductText,
-  shareProductToWhatsApp,
-  shareProductImageOrMedia,
+  copyAllProductInfo,
+  shareProduct,
 } from '../services/shareService';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 interface ProductDetailModalProps {
   visible: boolean;
   product: Product | null;
   onClose: () => void;
-  onDelete?: () => void;
-  onEdit?: () => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   visible,
   product,
   onClose,
-  onDelete,
-  onEdit,
 }) => {
   const lastProductRef = useRef<Product | null>(product);
   if (product) {
@@ -54,7 +41,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const currentProduct = product || lastProductRef.current;
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [copied, setCopied] = useState(false);
 
   if (!currentProduct && !visible) return null;
   if (!currentProduct) return null;
@@ -62,25 +48,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const target = currentProduct;
   const images = target.images || [];
 
-  const handleCopyText = async () => {
-    const success = await copyProductText(target);
-    if (success) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }
+  const handleCopyOnLongPress = async () => {
+    await copyAllProductInfo(target);
   };
 
-  const handleShareWa = async () => {
-    await shareProductToWhatsApp(target);
-  };
-
-  const handleShareMedia = async () => {
-    if (images.length > 0) {
-      const imgToShare = images[activeImageIndex] || images[0];
-      await shareProductImageOrMedia(imgToShare, `Katalog: ${target.name}`);
-    } else {
-      await shareProductToWhatsApp(target);
-    }
+  const handleShare = async () => {
+    await shareProduct(target);
   };
 
   return (
@@ -95,7 +68,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Galeri Gambar Produk */}
+        {/* Galeri Foto Sampel */}
         {images.length > 0 ? (
           <View style={styles.galleryContainer}>
             <Image
@@ -143,8 +116,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </View>
         )}
 
-        {/* Info Utama */}
-        <View style={styles.mainInfoCard}>
+        {/* Info Utama: Ketuk tahan judul untuk salin semua info */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.mainInfoCard,
+            pressed && styles.cardPressed,
+          ]}
+          onLongPress={handleCopyOnLongPress}
+          delayLongPress={220}
+        >
           <View style={styles.categoryRow}>
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryBadgeText}>{target.category}</Text>
@@ -152,7 +132,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
             {target.stock !== undefined && (
               <View style={styles.stockBadge}>
-                <Package size={14} color={Colors.pencilGray} style={{ marginRight: 4 }} />
+                <Package size={13} color={Colors.pencilGray} style={{ marginRight: 4 }} />
                 <Text style={styles.stockBadgeText}>Stok: {target.stock}</Text>
               </View>
             )}
@@ -160,88 +140,35 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           <Text style={styles.productTitle}>{target.name}</Text>
           <Text style={styles.productPrice}>Rp {formatRupiah(target.price)}</Text>
-        </View>
+        </Pressable>
 
-        {/* Deskripsi Produk */}
+        {/* Deskripsi Produk: Ketuk tahan deskripsi untuk salin semua info */}
         {target.description ? (
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionHeader}>DESKRIPSI LENGKAP</Text>
+          <Pressable
+            style={({ pressed }) => [
+              styles.sectionCard,
+              pressed && styles.cardPressed,
+            ]}
+            onLongPress={handleCopyOnLongPress}
+            delayLongPress={220}
+          >
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionHeader}>DESKRIPSI</Text>
+              <Text style={styles.copyHint}>Tahan untuk salin info</Text>
+            </View>
             <Text style={styles.descriptionText}>{target.description}</Text>
-          </View>
+          </Pressable>
         ) : null}
 
-        {/* Bagikan ke Calon Pembeli */}
-        <View style={styles.shareSection}>
-          <Text style={styles.sectionHeader}>BAGIKAN PRODUK</Text>
-
-          {/* Tombol Kirim WhatsApp */}
+        {/* SATU TOMBOL SHARE SAJA */}
+        <View style={styles.shareActionContainer}>
           <DuolingoButton
-            variant="whatsapp"
-            title="Kirim ke WhatsApp"
-            icon={<MessageCircle size={20} color={Colors.paperWhite} />}
-            height={50}
-            onPress={handleShareWa}
-            style={{ marginBottom: 10 }}
+            variant="primary"
+            title="Bagikan Produk"
+            icon={<Share2 size={20} color={Colors.paperWhite} />}
+            height={52}
+            onPress={handleShare}
           />
-
-          <View style={styles.shareSecondaryRow}>
-            {/* Tombol Bagikan Gambar ke Medsos */}
-            <View style={{ flex: 1, marginRight: 6 }}>
-              <DuolingoButton
-                variant="secondary"
-                title="Bagikan Gambar"
-                icon={<Share2 size={18} color={Colors.paperWhite} />}
-                height={46}
-                onPress={handleShareMedia}
-              />
-            </View>
-
-            {/* Tombol Salin Teks Jualan */}
-            <View style={{ flex: 1, marginLeft: 6 }}>
-              <DuolingoButton
-                variant="surface"
-                title={copied ? 'Tersalin!' : 'Salin Teks'}
-                icon={
-                  copied ? (
-                    <Check size={18} color={Colors.eagerGreen} />
-                  ) : (
-                    <Copy size={18} color={Colors.charcoal} />
-                  )
-                }
-                height={46}
-                onPress={handleCopyText}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Tombol Aksi: Hapus di KIRI, Edit di KANAN */}
-        <View style={styles.actionButtonsRow}>
-          <View style={styles.deleteBtnWrapper}>
-            <DuolingoButton
-              variant="danger"
-              title="Hapus"
-              icon={<Trash2 size={18} color={Colors.paperWhite} />}
-              height={48}
-              onPress={() => {
-                onClose();
-                if (onDelete) onDelete();
-              }}
-            />
-          </View>
-
-          <View style={styles.editBtnWrapper}>
-            <DuolingoButton
-              variant="primary"
-              title="Edit Produk"
-              icon={<Edit3 size={18} color={Colors.paperWhite} />}
-              height={48}
-              onPress={() => {
-                onClose();
-                if (onEdit) onEdit();
-              }}
-            />
-          </View>
         </View>
       </ScrollView>
     </SlideBottomSheet>
@@ -259,13 +186,13 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
   galleryContainer: {
-    borderRadius: Radius.card,
+    borderRadius: Radius.button,
     overflow: 'hidden',
     backgroundColor: '#f5f7f8',
-    marginBottom: 16,
+    marginBottom: 14,
     position: 'relative',
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
   },
   mainImage: {
     width: '100%',
@@ -291,8 +218,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   thumbBox: {
-    width: 50,
-    height: 50,
+    width: 48,
+    height: 48,
     borderRadius: Radius.sm,
     borderWidth: 2,
     borderColor: 'transparent',
@@ -306,14 +233,14 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   imagePlaceholder: {
-    height: 160,
-    borderRadius: Radius.card,
+    height: 150,
+    borderRadius: Radius.button,
     backgroundColor: Colors.storybookGreen,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    marginBottom: 14,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
   },
   noImageText: {
     fontSize: 14,
@@ -323,11 +250,15 @@ const styles = StyleSheet.create({
   },
   mainInfoCard: {
     backgroundColor: Colors.paperWhite,
-    borderRadius: Radius.card,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    borderRadius: Radius.button,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 12,
+  },
+  cardPressed: {
+    backgroundColor: '#f7fdf4',
+    borderColor: Colors.eagerGreen,
   },
   categoryRow: {
     flexDirection: 'row',
@@ -337,9 +268,9 @@ const styles = StyleSheet.create({
   },
   categoryBadge: {
     backgroundColor: '#edf7e5',
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 6,
   },
   categoryBadgeText: {
     fontSize: 12,
@@ -352,7 +283,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f2f5',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: 6,
   },
   stockBadgeText: {
     fontSize: 12,
@@ -372,18 +303,28 @@ const styles = StyleSheet.create({
   },
   sectionCard: {
     backgroundColor: '#fafbfc',
-    borderRadius: Radius.card,
-    borderWidth: 1,
+    borderRadius: Radius.button,
+    borderWidth: 1.5,
     borderColor: Colors.borderLight,
     padding: 16,
-    marginBottom: 14,
+    marginBottom: 16,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
   },
   sectionHeader: {
     fontSize: 12,
     fontWeight: '700',
     color: Colors.pencilGray,
     letterSpacing: 0.5,
-    marginBottom: 8,
+  },
+  copyHint: {
+    fontSize: 11,
+    color: Colors.pencilGray,
+    fontStyle: 'italic',
   },
   descriptionText: {
     fontSize: 15,
@@ -391,25 +332,8 @@ const styles = StyleSheet.create({
     color: Colors.charcoal,
     fontWeight: '500',
   },
-  shareSection: {
-    marginBottom: 20,
-  },
-  shareSecondaryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  actionButtonsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-  },
-  deleteBtnWrapper: {
-    flex: 1,
-  },
-  editBtnWrapper: {
-    flex: 1.6,
+  shareActionContainer: {
+    marginTop: 4,
+    marginBottom: 10,
   },
 });

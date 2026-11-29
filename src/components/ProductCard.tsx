@@ -4,12 +4,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Pressable,
   Animated,
   PanResponder,
   Image,
 } from 'react-native';
-import { Trash2, Edit3, Share2, ShoppingBag, MessageCircle } from 'lucide-react-native';
+import { Trash2, Edit3, Share2, ShoppingBag } from 'lucide-react-native';
 import { Colors, Radius } from '../constants/theme';
 import { Product } from '../types';
 import { formatRupiah } from '../services/shareService';
@@ -21,8 +20,7 @@ interface ProductCardProps {
   onPress: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onShareWhatsApp: () => void;
-  onShareOther: () => void;
+  onShare: () => void;
   onDragStart?: (index: number) => void;
   onDragMove?: (dy: number) => void;
   onDragEnd?: () => void;
@@ -39,8 +37,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onPress,
   onEdit,
   onDelete,
-  onShareWhatsApp,
-  onShareOther,
+  onShare,
   onDragStart,
   onDragMove,
   onDragEnd,
@@ -193,7 +190,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           return;
         }
 
-        // Tangani gestur swipe kiri atau kanan
+        // Tangani gestur swipe kiri (edit) atau swipe kanan (hapus)
         if (gestureState.dx < -SWIPE_THRESHOLD) {
           Animated.spring(pan, {
             toValue: -ACTION_WIDTH,
@@ -239,9 +236,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   };
 
   return (
-    <View style={[styles.wrapper, isDragging && styles.wrapperDragging]}>
+    <View style={[styles.container, isDragging && styles.containerDragging]}>
       {/* Background Action: HAPUS (Kiri terbuka saat swipe kanan) */}
-      <View style={[styles.actionBackground, styles.deleteBackground]}>
+      <View style={styles.leftActionContainer}>
         <TouchableOpacity
           style={styles.actionBtn}
           onPress={() => {
@@ -251,12 +248,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           activeOpacity={0.8}
         >
           <Trash2 size={24} color={Colors.paperWhite} />
-          <Text style={styles.actionText}>Hapus</Text>
+          <Text style={styles.actionBtnText}>Hapus</Text>
         </TouchableOpacity>
       </View>
 
       {/* Background Action: EDIT (Kanan terbuka saat swipe kiri) */}
-      <View style={[styles.actionBackground, styles.editBackground]}>
+      <View style={styles.rightActionContainer}>
         <TouchableOpacity
           style={styles.actionBtn}
           onPress={() => {
@@ -266,15 +263,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           activeOpacity={0.8}
         >
           <Edit3 size={24} color={Colors.paperWhite} />
-          <Text style={styles.actionText}>Edit</Text>
+          <Text style={styles.actionBtnText}>Edit</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Kartu Utama yang Digeser */}
+      {/* Kartu Depan: Persis seperti Passman (tanpa shadow biasa) */}
       <Animated.View
         style={[
-          styles.card,
-          isDragging && styles.cardElevated,
+          styles.frontCard,
+          isDragging && styles.frontCardDragging,
           {
             transform: [
               { translateX: pan },
@@ -285,73 +282,59 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         ]}
         {...panResponder.panHandlers}
       >
-        {/* Gambar Sampel / Thumbnail Utama */}
-        <View style={styles.imageContainer}>
-          {primaryImage ? (
-            <Image source={{ uri: primaryImage }} style={styles.thumbnail} resizeMode="cover" />
-          ) : (
-            <View style={styles.imagePlaceholder}>
-              <ShoppingBag size={26} color={Colors.eagerGreen} />
-            </View>
-          )}
+        <View style={styles.cardInner}>
+          {/* Gambar Sampel / Thumbnail Utama */}
+          <View style={styles.imageContainer}>
+            {primaryImage ? (
+              <Image source={{ uri: primaryImage }} style={styles.thumbnail} resizeMode="cover" />
+            ) : (
+              <View style={styles.imagePlaceholder}>
+                <ShoppingBag size={24} color={Colors.eagerGreen} />
+              </View>
+            )}
 
-          {/* Badge Jumlah Gambar */}
-          {product.images && product.images.length > 1 && (
-            <View style={styles.imageCountBadge}>
-              <Text style={styles.imageCountText}>{product.images.length}</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Informasi Produk */}
-        <View style={styles.infoContainer}>
-          <View style={styles.titleRow}>
-            <Text style={styles.productName} numberOfLines={1}>
-              {product.name}
-            </Text>
-          </View>
-
-          <View style={styles.metaRow}>
-            <View style={styles.categoryBadge}>
-              <Text style={styles.categoryText}>{product.category}</Text>
-            </View>
-
-            {product.stock !== undefined && (
-              <Text style={styles.stockText}>
-                Stok: <Text style={styles.stockNumber}>{product.stock}</Text>
-              </Text>
+            {/* Badge Jumlah Gambar */}
+            {product.images && product.images.length > 1 && (
+              <View style={styles.imageCountBadge}>
+                <Text style={styles.imageCountText}>{product.images.length}</Text>
+              </View>
             )}
           </View>
 
-          <Text style={styles.priceText}>
-            Rp {formatRupiah(product.price)}
-          </Text>
-        </View>
+          {/* Informasi Produk */}
+          <View style={styles.infoContainer}>
+            <Text style={styles.productName} numberOfLines={1}>
+              {product.name}
+            </Text>
 
-        {/* Aksi Cepat Share */}
-        <View style={styles.quickActions}>
+            <View style={styles.metaRow}>
+              <View style={styles.categoryBadge}>
+                <Text style={styles.categoryText}>{product.category}</Text>
+              </View>
+
+              {product.stock !== undefined && (
+                <Text style={styles.stockText}>
+                  Stok: <Text style={styles.stockNumber}>{product.stock}</Text>
+                </Text>
+              )}
+            </View>
+
+            <Text style={styles.priceText}>
+              Rp {formatRupiah(product.price)}
+            </Text>
+          </View>
+
+          {/* Tombol Share Tunggal (Tidak langsung ke WhatsApp) */}
           <TouchableOpacity
-            style={styles.quickWaBtn}
+            style={styles.shareBtn}
             onPress={(e) => {
               e.stopPropagation();
-              onShareWhatsApp();
+              onShare();
             }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{ top: 14, bottom: 14, left: 10, right: 14 }}
             activeOpacity={0.7}
           >
-            <MessageCircle size={18} color={Colors.paperWhite} />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickShareBtn}
-            onPress={(e) => {
-              e.stopPropagation();
-              onShareOther();
-            }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            activeOpacity={0.7}
-          >
-            <Share2 size={17} color={Colors.pencilGray} />
+            <Share2 size={20} color={Colors.sparkBlue} />
           </TouchableOpacity>
         </View>
       </Animated.View>
@@ -360,30 +343,39 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 };
 
 const styles = StyleSheet.create({
-  wrapper: {
-    height: 94,
-    marginBottom: 12,
+  container: {
     position: 'relative',
+    marginBottom: 12,
+    borderRadius: Radius.button,
+    overflow: 'visible',
+    height: 94,
   },
-  wrapperDragging: {
+  containerDragging: {
     zIndex: 999,
   },
-  actionBackground: {
+  leftActionContainer: {
     position: 'absolute',
     top: 0,
     bottom: 0,
+    left: 0,
     width: ACTION_WIDTH,
-    borderRadius: Radius.card,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#ff4b4b',
+    borderRadius: Radius.button,
+    zIndex: 1,
   },
-  deleteBackground: {
-    left: 0,
-    backgroundColor: Colors.danger,
-  },
-  editBackground: {
+  rightActionContainer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
     right: 0,
+    width: ACTION_WIDTH,
+    justifyContent: 'center',
+    alignItems: 'center',
     backgroundColor: Colors.sparkBlue,
+    borderRadius: Radius.button,
+    zIndex: 1,
   },
   actionBtn: {
     width: '100%',
@@ -391,39 +383,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  actionText: {
+  actionBtnText: {
     color: Colors.paperWhite,
     fontSize: 12,
     fontWeight: '700',
     marginTop: 4,
   },
-  card: {
+  frontCard: {
     height: 94,
     backgroundColor: Colors.paperWhite,
-    borderRadius: Radius.card,
     borderWidth: 1.5,
-    borderColor: Colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: Colors.borderLight,
+    borderRadius: Radius.button,
+    zIndex: 2,
+    justifyContent: 'center',
+  },
+  frontCardDragging: {
+    borderColor: Colors.eagerGreen,
+    borderWidth: 1.5,
+    shadowColor: Colors.charcoal,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  cardInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  cardElevated: {
-    borderColor: Colors.eagerGreen,
-    shadowColor: Colors.eagerGreen,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    elevation: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   imageContainer: {
-    width: 72,
-    height: 72,
+    width: 68,
+    height: 68,
     borderRadius: Radius.md,
     backgroundColor: '#f5f7f8',
     overflow: 'hidden',
@@ -444,12 +436,12 @@ const styles = StyleSheet.create({
   },
   imageCountBadge: {
     position: 'absolute',
-    bottom: 4,
-    right: 4,
+    bottom: 3,
+    right: 3,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    borderRadius: 8,
+    borderRadius: 7,
     paddingHorizontal: 5,
-    paddingVertical: 2,
+    paddingVertical: 1,
   },
   imageCountText: {
     color: Colors.paperWhite,
@@ -461,13 +453,11 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     justifyContent: 'center',
   },
-  titleRow: {
-    marginBottom: 4,
-  },
   productName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: Colors.charcoal,
+    marginBottom: 4,
   },
   metaRow: {
     flexDirection: 'row',
@@ -499,25 +489,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: Colors.eagerGreen,
   },
-  quickActions: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 6,
-    marginLeft: 8,
-  },
-  quickWaBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.whatsappGreen,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  quickShareBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#f0f2f5',
+  shareBtn: {
+    padding: 8,
+    marginLeft: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },

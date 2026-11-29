@@ -1,4 +1,4 @@
-import { Linking, Platform, Alert } from 'react-native';
+import { Platform, Share, ToastAndroid, Alert } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import { Product } from '../types';
@@ -8,80 +8,90 @@ export function formatRupiah(amount: number): string {
   return amount.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-export function formatProductShareText(product: Product): string {
-  let text = `🛍️ *${product.name.trim()}*\n`;
-  text += `💰 *Harga:* Rp ${formatRupiah(product.price)}\n`;
-  text += `📦 *Kategori:* ${product.category}\n`;
-
-  if (product.stock !== undefined && product.stock !== null && product.stock >= 0) {
-    text += `📊 *Stok:* ${product.stock} pcs\n`;
+/**
+ * Format seluruh informasi produk untuk disalin saat teks/judul ditekan tahan (long-press)
+ */
+export function getAllProductInfoText(product: Product): string {
+  const lines: string[] = [];
+  lines.push(product.name);
+  lines.push(`Harga: Rp ${formatRupiah(product.price)}`);
+  lines.push(`Kategori: ${product.category}`);
+  if (product.stock !== undefined && product.stock !== null) {
+    lines.push(`Stok: ${product.stock}`);
   }
-
   if (product.description && product.description.trim()) {
-    text += `\n📝 *Deskripsi:*\n${product.description.trim()}\n`;
+    lines.push('');
+    lines.push(product.description.trim());
   }
-
-  text += `\n📲 Tertarik atau ingin pesan? Hubungi kami langsung ya! ✨`;
-  return text;
+  return lines.join('\n');
 }
 
-export async function copyProductText(product: Product): Promise<boolean> {
+/**
+ * Salin semua informasi produk ke clipboard
+ */
+export async function copyAllProductInfo(product: Product): Promise<boolean> {
   try {
-    const text = formatProductShareText(product);
+    const text = getAllProductInfoText(product);
     await Clipboard.setStringAsync(text);
-    return true;
-  } catch (error) {
-    console.error('Failed to copy product text:', error);
-    return false;
-  }
-}
-
-export async function shareProductToWhatsApp(product: Product): Promise<void> {
-  const text = formatProductShareText(product);
-  const encodedText = encodeURIComponent(text);
-  const waUrl = `whatsapp://send?text=${encodedText}`;
-
-  try {
-    const canOpen = await Linking.canOpenURL(waUrl);
-    if (canOpen) {
-      // Jika memiliki gambar, kita juga salin teks ke clipboard agar mudah ditempel bersama foto
-      if (product.images && product.images.length > 0) {
-        await Clipboard.setStringAsync(text);
-      }
-      await Linking.openURL(waUrl);
+    if (Platform.OS === 'android') {
+      ToastAndroid.show('Semua informasi produk disalin!', ToastAndroid.SHORT);
     } else {
-      // Fallback ke browser WA web / intent biasa
-      const webWaUrl = `https://api.whatsapp.com/send?text=${encodedText}`;
-      await Linking.openURL(webWaUrl);
+      Alert.alert('Tersalin', 'Semua informasi produk berhasil disalin ke papan klip.');
     }
+    return true;
   } catch (error) {
-    console.error('Failed to open WhatsApp:', error);
-    Alert.alert(
-      'Gagal Membuka WhatsApp',
-      'Pastikan aplikasi WhatsApp sudah terinstal di perangkat Anda.'
-    );
+    console.error('Failed to copy product info:', error);
+    return false;
   }
 }
 
-export async function shareProductImageOrMedia(
-  imageUri: string,
-  dialogTitle: string = 'Bagikan Produk'
-): Promise<boolean> {
-  try {
-    const isAvailable = await Sharing.isAvailableAsync();
-    if (!isAvailable) {
-      Alert.alert('Perhatian', 'Fitur berbagi media tidak didukung pada perangkat ini.');
-      return false;
-    }
+/**
+ * Bagikan produk beserta gambar dan teks deskripsi persis apa adanya (tanpa membuat-buat)
+ */
+export async function shareProduct(product: Product): Promise<void> {
+  const descriptionText = product.description ? product.description.trim() : product.name;
+  const imageUri =
+    product.images && product.images.length > 0
+      ? product.images[product.primaryImageIndex || 0] || product.images[0]
+      : null;
 
-    await Sharing.shareAsync(imageUri, {
-      dialogTitle,
-      mimeType: 'image/jpeg',
-      UTI: 'public.jpeg',
-    });
-    return true;
-  } catch (error) {
-    console.error('Failed to share image:', error);
-    return false;
+  try {
+    if (imageUri) {
+      if (Platform.OS === 'ios') {
+        // Di iOS, Share bawaan mendukung pengiriman message + url file sekaligus
+        await Share.share({
+          message: descriptionText,
+          url: imageUri,
+        });
+      } else {
+        // Di Android/lainnya, simpan deskripsi ke clipboard untuk ditempel langsung
+        await Clipboard.setStringAsync(descriptionText);
+        if (Platform.OS === 'android') {
+          ToastAndroid.show('Teks deskripsi disalin ke papan klip!', ToastAndroid.SHORT);
+        }
+
+        const isAvailable = await Sharing.isAvailableAsync();
+        if (isAvailable) {
+          await Sharing.shareAsync(imageUri, {
+            dialogTitle: `Bagikan ${product.name}`,
+            mimeType: 'image/jpeg',
+            UTI: 'public.jpeg',
+          });
+        } else {
+          await Share.share({
+            message: descriptionText,
+          });
+        }
+      }
+    } else {
+      // Jika tidak ada gambar sampel, langsung bagikan teks deskripsi murni
+      await Share.share({
+        message: descriptionText,
+      });
+    }
+  } catch (error: any) {
+    if (error?.message !== 'User did not share') {
+      console.error('Failed to share product:', error);
+    }
   }
 }

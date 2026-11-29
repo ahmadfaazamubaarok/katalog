@@ -12,7 +12,7 @@ import {
   StatusBar,
   Alert,
 } from 'react-native';
-import { Search, Plus, ShoppingBag, Download, Upload } from 'lucide-react-native';
+import { Search, Plus, Download, Upload } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Radius, Typography } from '../constants/theme';
@@ -24,10 +24,7 @@ import { ProductDetailModal } from '../components/ProductDetailModal';
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal';
 import { SlideBottomSheet } from '../components/SlideBottomSheet';
 import { DuolingoButton } from '../components/DuolingoButton';
-import {
-  shareProductToWhatsApp,
-  shareProductImageOrMedia,
-} from '../services/shareService';
+import { shareProduct } from '../services/shareService';
 
 const CARD_SLOT = 106; // Tinggi ProductCard (94) + marginBottom (12)
 
@@ -202,19 +199,14 @@ export default function CatalogHomeScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="dark-content" />
 
-      {/* FIXED Header */}
+      {/* FIXED Header - Bersih tanpa logo */}
       <View style={[styles.fixedHeader, { paddingTop: Math.max(insets.top + 8, 20) }]}>
         <View style={styles.topBar}>
-          <View style={styles.brandRow}>
-            <View style={styles.brandIconBox}>
-              <ShoppingBag size={22} color={Colors.eagerGreen} />
-            </View>
-            <View>
-              <Text style={styles.brandTitle}>Katalog Saya</Text>
-              <Text style={styles.brandSubtitle}>
-                {products.length} Produk Tersedia
-              </Text>
-            </View>
+          <View>
+            <Text style={styles.brandTitle}>Katalog</Text>
+            <Text style={styles.brandSubtitle}>
+              {products.length} Produk Tersedia
+            </Text>
           </View>
 
           {/* Tombol Cadangan Data */}
@@ -232,7 +224,7 @@ export default function CatalogHomeScreen() {
           <Search size={18} color={Colors.pencilGray} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Cari nama produk / deskripsi..."
+            placeholder="Cari produk / deskripsi..."
             placeholderTextColor={Colors.pencilGray}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -286,7 +278,6 @@ export default function CatalogHomeScreen() {
       >
         {filteredProducts.length === 0 ? (
           <View style={styles.emptyState}>
-            <ShoppingBag size={48} color={Colors.fadedGray} strokeWidth={1.5} />
             <Text style={styles.emptyTitle}>Tidak ada produk ditemukan</Text>
             <Text style={styles.emptySubtext}>
               Ketuk tombol (+) di pojok kanan bawah untuk menambah produk baru ke katalog.
@@ -325,14 +316,7 @@ export default function CatalogHomeScreen() {
                 onPress={() => setSelectedProduct(item)}
                 onEdit={() => setEditingProduct(item)}
                 onDelete={() => setDeletingProduct(item)}
-                onShareWhatsApp={() => shareProductToWhatsApp(item)}
-                onShareOther={() => {
-                  if (item.images && item.images.length > 0) {
-                    shareProductImageOrMedia(item.images[item.primaryImageIndex || 0], item.name);
-                  } else {
-                    shareProductToWhatsApp(item);
-                  }
-                }}
+                onShare={() => shareProduct(item)}
               />
             ))}
           </View>
@@ -365,27 +349,9 @@ export default function CatalogHomeScreen() {
         visible={!!selectedProduct}
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
-        onEdit={() => {
-          if (selectedProduct) {
-            const p = selectedProduct;
-            setSelectedProduct(null);
-            setTimeout(() => {
-              setEditingProduct(p);
-            }, 100);
-          }
-        }}
-        onDelete={() => {
-          if (selectedProduct) {
-            const p = selectedProduct;
-            setSelectedProduct(null);
-            setTimeout(() => {
-              setDeletingProduct(p);
-            }, 100);
-          }
-        }}
       />
 
-      {/* Modal Edit Produk */}
+      {/* Modal Edit Produk (ketika swipe kiri pada kartu) */}
       <ProductFormModal
         visible={!!editingProduct}
         mode="edit"
@@ -404,7 +370,7 @@ export default function CatalogHomeScreen() {
         }}
       />
 
-      {/* Modal Konfirmasi Hapus Produk */}
+      {/* Modal Konfirmasi Hapus Produk (ketika swipe kanan pada kartu) */}
       <DeleteConfirmModal
         visible={!!deletingProduct}
         product={deletingProduct}
@@ -484,23 +450,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 12,
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  brandIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.storybookGreen,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-    borderWidth: 1.5,
-    borderColor: Colors.eagerGreen,
-  },
   brandTitle: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '800',
     color: Colors.charcoal,
   },
@@ -508,6 +459,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.pencilGray,
+    marginTop: 2,
   },
   backupHeaderBtn: {
     width: 38,
@@ -589,7 +541,7 @@ const styles = StyleSheet.create({
   placeholderInner: {
     width: '100%',
     height: '100%',
-    borderRadius: Radius.card,
+    borderRadius: Radius.button,
     borderWidth: 2,
     borderColor: Colors.eagerGreen,
     borderStyle: 'dashed',
@@ -612,7 +564,6 @@ const styles = StyleSheet.create({
     ...Typography.headline,
     fontSize: 18,
     color: Colors.charcoal,
-    marginTop: 14,
     marginBottom: 6,
   },
   emptySubtext: {
