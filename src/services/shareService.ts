@@ -1,7 +1,14 @@
-import { Platform, Share, ToastAndroid, Alert } from 'react-native';
+import { Platform, Share as RNShare, ToastAndroid, Alert } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
 import { Product } from '../types';
+
+let NativeShare: any = null;
+try {
+  NativeShare = require('react-native-share').default;
+} catch {
+  NativeShare = null;
+}
 
 export function formatRupiah(amount: number): string {
   if (isNaN(amount) || amount === null || amount === undefined) return '0';
@@ -46,46 +53,66 @@ export async function copyAllProductInfo(product: Product): Promise<boolean> {
 }
 
 /**
- * Bagikan produk beserta gambar dan teks deskripsi persis apa adanya (tanpa membuat-buat)
+ * Bagikan produk beserta SEMUA gambar sampel dan teks deskripsi persis apa adanya
  */
 export async function shareProduct(product: Product): Promise<void> {
   const descriptionText = product.description ? product.description.trim() : product.name;
-  const imageUri =
-    product.images && product.images.length > 0
-      ? product.images[product.primaryImageIndex || 0] || product.images[0]
-      : null;
+  const images = product.images || [];
 
-  try {
-    if (imageUri) {
-      if (Platform.OS === 'ios') {
-        // Di iOS, Share bawaan mendukung pengiriman message + url file sekaligus
-        await Share.share({
+  // 1. Jika aplikasi berjalan sebagai APK / Native Build, gunakan react-native-share untuk kirim SEMUA gambar sekaligus
+  if (NativeShare && NativeShare.open) {
+    try {
+      if (images.length > 0) {
+        await NativeShare.open({
+          title: product.name,
+          urls: images,
           message: descriptionText,
-          url: imageUri,
+          failOnCancel: false,
+        });
+        return;
+      } else {
+        await NativeShare.open({
+          title: product.name,
+          message: descriptionText,
+          failOnCancel: false,
+        });
+        return;
+      }
+    } catch (error: any) {
+      if (
+        error?.message?.includes('User did not share') ||
+        error?.message?.includes('CANCELLED') ||
+        error?.message?.includes('dismissed')
+      ) {
+        return;
+      }
+      console.warn('NativeShare failed, trying fallback:', error);
+    }
+  }
+
+  // 2. Fallback jika berjalan di lingkungan tanpa native module (misal: Expo Go)
+  try {
+    if (images.length > 0) {
+      const primaryUri = images[product.primaryImageIndex || 0] || images[0];
+      await Clipboard.setStringAsync(descriptionText);
+      if (Platform.OS === 'android') {
+        ToastAndroid.show('Teks deskripsi disalin ke papan klip!', ToastAndroid.SHORT);
+      }
+
+      const isAvailable = await Sharing.isAvailableAsync();
+      if (isAvailable) {
+        await Sharing.shareAsync(primaryUri, {
+          dialogTitle: `Bagikan ${product.name}`,
+          mimeType: 'image/jpeg',
+          UTI: 'public.jpeg',
         });
       } else {
-        // Di Android/lainnya, simpan deskripsi ke clipboard untuk ditempel langsung
-        await Clipboard.setStringAsync(descriptionText);
-        if (Platform.OS === 'android') {
-          ToastAndroid.show('Teks deskripsi disalin ke papan klip!', ToastAndroid.SHORT);
-        }
-
-        const isAvailable = await Sharing.isAvailableAsync();
-        if (isAvailable) {
-          await Sharing.shareAsync(imageUri, {
-            dialogTitle: `Bagikan ${product.name}`,
-            mimeType: 'image/jpeg',
-            UTI: 'public.jpeg',
-          });
-        } else {
-          await Share.share({
-            message: descriptionText,
-          });
-        }
+        await RNShare.share({
+          message: descriptionText,
+        });
       }
     } else {
-      // Jika tidak ada gambar sampel, langsung bagikan teks deskripsi murni
-      await Share.share({
+      await RNShare.share({
         message: descriptionText,
       });
     }
