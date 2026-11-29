@@ -141,29 +141,7 @@ export async function shareProduct(product: Product): Promise<void> {
     }
   }
 
-  // 2. Coba gunakan IntentLauncher ACTION_SEND_MULTIPLE untuk Android (misal saat berjalan di Expo Go)
-  if (Platform.OS === 'android' && rawImages.length > 1) {
-    try {
-      const cachedImages = await prepareImagesInCache(rawImages);
-      const contentUris = await Promise.all(
-        cachedImages.map((img) => FileSystem.getContentUriAsync(img))
-      );
-      const IntentLauncher = require('expo-intent-launcher');
-      await IntentLauncher.startActivityAsync('android.intent.action.SEND_MULTIPLE', {
-        type: 'image/*',
-        extra: {
-          'android.intent.extra.TEXT': descriptionText,
-          'android.intent.extra.STREAM': contentUris,
-        },
-        flags: 1, // Intent.FLAG_GRANT_READ_URI_PERMISSION
-      });
-      return;
-    } catch (e) {
-      console.warn('IntentLauncher SEND_MULTIPLE fallback failed:', e);
-    }
-  }
-
-  // 3. Fallback untuk gambar tunggal atau saat berjalan di Expo Go iOS
+  // 2. Fallback share sheet bawaan OS (misal saat berjalan di Expo Go)
   try {
     if (rawImages.length > 0) {
       const primaryUri = rawImages[product.primaryImageIndex || 0] || rawImages[0];
