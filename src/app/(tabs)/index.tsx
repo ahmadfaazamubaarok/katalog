@@ -247,42 +247,27 @@ export default function CatalogHomeScreen() {
                 ]}
               >
                 <View style={styles.placeholderInner}>
-                  <Text style={styles.placeholderText}>Lepaskan untuk memindahkan posisi</Text>
+                  <Text style={styles.placeholderText}>Lepas di sini</Text>
                 </View>
               </Animated.View>
             )}
 
-            {filteredProducts.map((item, index) => {
-              const isDragging = draggingIndex === index;
-              const shiftStyle = shiftAnims[index]
-                ? { transform: [{ translateY: shiftAnims[index] }] }
-                : undefined;
-
-              return (
-                <Animated.View
-                  key={item.id}
-                  style={[
-                    styles.cardWrapper,
-                    shiftStyle,
-                    isDragging && styles.draggingCardWrapper,
-                  ]}
-                >
-                  <ProductCard
-                    product={item}
-                    index={index}
-                    totalItems={filteredProducts.length}
-                    onPress={() => setSelectedProduct(item)}
-                    onEdit={() => setEditingProduct(item)}
-                    onDelete={() => setDeletingProduct(item)}
-                    onShare={() => shareProduct(item)}
-                    onDragStart={() => handleDragStart(index)}
-                    onDragMove={handleDragMove}
-                    onDragEnd={handleDragEnd}
-                    shiftY={shiftAnims[index]}
-                  />
-                </Animated.View>
-              );
-            })}
+            {filteredProducts.map((item, index) => (
+              <ProductCard
+                key={item.id}
+                product={item}
+                index={index}
+                totalItems={filteredProducts.length}
+                shiftY={shiftAnims[index]}
+                onPress={() => setSelectedProduct(item)}
+                onEdit={() => setEditingProduct(item)}
+                onDelete={() => setDeletingProduct(item)}
+                onShare={() => shareProduct(item)}
+                onDragStart={() => handleDragStart(index)}
+                onDragMove={handleDragMove}
+                onDragEnd={handleDragEnd}
+              />
+            ))}
           </View>
         )}
       </ScrollView>
@@ -446,33 +431,28 @@ const styles = StyleSheet.create({
   relativeListWrapper: {
     position: 'relative',
   },
-  cardWrapper: {
-    marginBottom: 12,
-  },
-  draggingCardWrapper: {
-    opacity: 0.15,
-  },
   placeholderCard: {
     position: 'absolute',
     left: 0,
     right: 0,
     height: 94,
-    zIndex: 99,
+    zIndex: 0,
   },
   placeholderInner: {
     flex: 1,
-    backgroundColor: 'rgba(88, 204, 2, 0.12)',
+    borderRadius: Radius.button,
+    backgroundColor: 'rgba(88, 204, 2, 0.08)',
     borderWidth: 2,
     borderColor: Colors.eagerGreen,
     borderStyle: 'dashed',
-    borderRadius: Radius.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
   placeholderText: {
-    ...Typography.caption,
-    color: Colors.eagerGreenDark,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.eagerGreen,
+    letterSpacing: 0.5,
   },
   emptyState: {
     alignItems: 'center',

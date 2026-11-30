@@ -147,7 +147,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         }
       },
 
-      onPanResponderTerminationRequest: () => false,
+      onPanResponderTerminationRequest: () => {
+        return !isDragActiveRef.current;
+      },
 
       onPanResponderRelease: (_, gestureState) => {
         if (longPressTimerRef.current) {
@@ -415,11 +417,12 @@ const styles = StyleSheet.create({
   frontCardDragging: {
     borderColor: Colors.eagerGreen,
     borderWidth: 1.5,
+    backgroundColor: Colors.paperWhite,
     shadowColor: Colors.charcoal,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 10,
-    elevation: 8,
+    elevation: 12,
   },
   cardInner: {
     flexDirection: 'row',
