@@ -236,36 +236,52 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   };
 
   return (
-    <View style={[styles.container, isDragging && styles.containerDragging]}>
-      {/* Background Action: HAPUS (Kiri terbuka saat swipe kanan) */}
-      <View style={styles.leftActionContainer}>
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => {
-            closeSwipe();
-            onDelete();
-          }}
-          activeOpacity={0.8}
-        >
-          <Trash2 size={24} color={Colors.paperWhite} />
-          <Text style={styles.actionBtnText}>Hapus</Text>
-        </TouchableOpacity>
-      </View>
+    <Animated.View
+      style={[
+        styles.container,
+        {
+          transform: [
+            { translateY: cardTranslateY },
+            { scale: scaleAnim },
+          ],
+          zIndex: isDragging ? 999 : 1,
+          elevation: isDragging ? 12 : 0,
+        },
+      ]}
+    >
+      {/* Background Action: HAPUS (Kiri terbuka saat swipe kanan) - Sembunyikan saat sedang drag */}
+      {!isDragging && (
+        <View style={styles.leftActionContainer}>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => {
+              closeSwipe();
+              onDelete();
+            }}
+            activeOpacity={0.8}
+          >
+            <Trash2 size={24} color={Colors.paperWhite} />
+            <Text style={styles.actionBtnText}>Hapus</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
-      {/* Background Action: EDIT (Kanan terbuka saat swipe kiri) */}
-      <View style={styles.rightActionContainer}>
-        <TouchableOpacity
-          style={styles.actionBtn}
-          onPress={() => {
-            closeSwipe();
-            onEdit();
-          }}
-          activeOpacity={0.8}
-        >
-          <Edit3 size={24} color={Colors.paperWhite} />
-          <Text style={styles.actionBtnText}>Edit</Text>
-        </TouchableOpacity>
-      </View>
+      {/* Background Action: EDIT (Kanan terbuka saat swipe kiri) - Sembunyikan saat sedang drag */}
+      {!isDragging && (
+        <View style={styles.rightActionContainer}>
+          <TouchableOpacity
+            style={styles.actionBtn}
+            onPress={() => {
+              closeSwipe();
+              onEdit();
+            }}
+            activeOpacity={0.8}
+          >
+            <Edit3 size={24} color={Colors.paperWhite} />
+            <Text style={styles.actionBtnText}>Edit</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Kartu Depan: Persis seperti Passman (tanpa shadow biasa) */}
       <Animated.View
@@ -275,8 +291,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {
             transform: [
               { translateX: pan },
-              { translateY: cardTranslateY },
-              { scale: scaleAnim },
             ],
           },
         ]}
@@ -338,7 +352,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </TouchableOpacity>
         </View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 };
 
