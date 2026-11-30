@@ -11,7 +11,6 @@ import {
 import {
   Share2,
   ShoppingBag,
-  Package,
 } from 'lucide-react-native';
 import { Colors, Radius, Typography } from '../constants/theme';
 import { Product } from '../types';
@@ -129,13 +128,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <View style={styles.categoryBadge}>
               <Text style={styles.categoryBadgeText}>{target.category}</Text>
             </View>
-
-            {target.stock !== undefined && (
-              <View style={styles.stockBadge}>
-                <Package size={13} color={Colors.pencilGray} style={{ marginRight: 4 }} />
-                <Text style={styles.stockBadgeText}>Stok: {target.stock}</Text>
-              </View>
-            )}
           </View>
 
           <Text style={styles.productTitle}>{target.name}</Text>
@@ -276,19 +268,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: Colors.eagerGreenDark,
-  },
-  stockBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f0f2f5',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  stockBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.pencilGray,
   },
   productTitle: {
     fontSize: 20,

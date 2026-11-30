@@ -19,50 +19,135 @@ import {
   Info,
   ChevronRight,
   ShieldCheck,
+  Edit2,
+  Trash2,
 } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Colors, Radius, Typography } from '../../constants/theme';
-import { useSettingsStore, PRESET_CURRENCIES } from '../../stores/settingsStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { useCatalogStore } from '../../stores/catalogStore';
 import { SlideBottomSheet } from '../../components/SlideBottomSheet';
 import { FloatingInput } from '../../components/FloatingInput';
 import { DuolingoButton } from '../../components/DuolingoButton';
 import { formatPriceWithCurrency } from '../../services/shareService';
+import { CurrencyOption } from '../../types';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { currencyCode, currencySymbol, setCurrency } = useSettingsStore();
+  const {
+    currencies,
+    currencyCode,
+    currencySymbol,
+    selectCurrency,
+    addCurrency,
+    updateCurrency,
+    deleteCurrency,
+  } = useSettingsStore();
   const { exportBackup, importBackup, loadProducts } = useCatalogStore();
 
   // Modal states
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
-  const [isCustomCurrencyOpen, setIsCustomCurrencyOpen] = useState(false);
-  const [customSymbol, setCustomSymbol] = useState('');
-  const [customCode, setCustomCode] = useState('');
+  const [isAddCurrencyOpen, setIsAddCurrencyOpen] = useState(false);
+  const [editingCurrency, setEditingCurrency] = useState<CurrencyOption | null>(null);
+
+  // Form states for Add / Edit Currency
+  const [currencySymbolInput, setCurrencySymbolInput] = useState('');
+  const [currencyCodeInput, setCurrencyCodeInput] = useState('');
+  const [currencyLabelInput, setCurrencyLabelInput] = useState('');
 
   // Backup modal state
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
 
-  const handleSelectPreset = async (code: string, symbol: string) => {
-    await setCurrency(code, symbol);
-    setIsCurrencyModalOpen(false);
+  const handleSelectCurrency = async (id: string) => {
+    await selectCurrency(id);
   };
 
-  const handleSaveCustomCurrency = async () => {
-    const sym = customSymbol.trim();
-    const cod = customCode.trim().toUpperCase();
+  const handleOpenAddCurrency = () => {
+    setCurrencySymbolInput('');
+    setCurrencyCodeInput('');
+    setCurrencyLabelInput('');
+    setIsAddCurrencyOpen(true);
+  };
+
+  const handleSaveNewCurrency = async () => {
+    const sym = currencySymbolInput.trim();
+    const cod = currencyCodeInput.trim().toUpperCase() || sym;
+    const lab = currencyLabelInput.trim() || cod;
 
     if (!sym) {
-      Alert.alert('Simbol Kosong', 'Silakan masukkan simbol mata uang (e.g. £, Kr, Rp, $).');
+      Alert.alert('Simbol Wajib Diisi', 'Silakan masukkan simbol mata uang (e.g. Rp, $, €, £, Kr).');
       return;
     }
 
-    await setCurrency(cod || sym, sym);
-    setIsCustomCurrencyOpen(false);
-    setIsCurrencyModalOpen(false);
-    setCustomSymbol('');
-    setCustomCode('');
+    const created = await addCurrency({ symbol: sym, code: cod, label: lab });
+    if (created) {
+      setIsAddCurrencyOpen(false);
+      setCurrencySymbolInput('');
+      setCurrencyCodeInput('');
+      setCurrencyLabelInput('');
+    } else {
+      Alert.alert('Gagal', 'Tidak dapat menambahkan mata uang.');
+    }
+  };
+
+  const handleOpenEditCurrency = (curr: CurrencyOption) => {
+    setEditingCurrency(curr);
+    setCurrencySymbolInput(curr.symbol);
+    setCurrencyCodeInput(curr.code);
+    setCurrencyLabelInput(curr.label);
+  };
+
+  const handleSaveEditCurrency = async () => {
+    if (!editingCurrency) return;
+    const sym = currencySymbolInput.trim();
+    const cod = currencyCodeInput.trim().toUpperCase() || sym;
+    const lab = currencyLabelInput.trim() || cod;
+
+    if (!sym) {
+      Alert.alert('Simbol Wajib Diisi', 'Silakan masukkan simbol mata uang (e.g. Rp, $, €, £, Kr).');
+      return;
+    }
+
+    const success = await updateCurrency(editingCurrency.id, {
+      symbol: sym,
+      code: cod,
+      label: lab,
+    });
+
+    if (success) {
+      setEditingCurrency(null);
+      setCurrencySymbolInput('');
+      setCurrencyCodeInput('');
+      setCurrencyLabelInput('');
+    } else {
+      Alert.alert('Gagal', 'Tidak dapat memperbarui mata uang.');
+    }
+  };
+
+  const handleDeleteCurrency = (curr: CurrencyOption) => {
+    if (currencies.length <= 1) {
+      Alert.alert('Peringatan', 'Minimal harus ada 1 mata uang di aplikasi.');
+      return;
+    }
+
+    Alert.alert(
+      'Hapus Mata Uang',
+      `Yakin ingin menghapus mata uang "${curr.label} (${curr.symbol})"?`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Hapus',
+          style: 'destructive',
+          onPress: async () => {
+            const success = await deleteCurrency(curr.id);
+            if (!success) {
+              Alert.alert('Gagal', 'Minimal harus ada 1 mata uang di aplikasi.');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const handleExportBackup = async () => {
@@ -187,87 +272,166 @@ export default function SettingsScreen() {
         </View>
       </ScrollView>
 
-      {/* MODAL PILIH MATA UANG */}
+      {/* MODAL KELOLA MATA UANG (FULL CRUD) */}
       <SlideBottomSheet
         visible={isCurrencyModalOpen}
-        title="Pilih Mata Uang"
+        title="Kelola Mata Uang"
         onClose={() => setIsCurrencyModalOpen(false)}
         maxHeight="85%"
       >
         <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalContent}>
-          {PRESET_CURRENCIES.map((preset) => {
-            const isSelected = currencyCode === preset.code;
+          {currencies.map((curr) => {
+            const isSelected = currencyCode === curr.code && currencySymbol === curr.symbol;
             return (
-              <TouchableOpacity
-                key={preset.code}
+              <View
+                key={curr.id}
                 style={[
                   styles.currencyRow,
                   isSelected ? styles.currencyRowSelected : styles.currencyRowUnselected,
                 ]}
-                onPress={() => handleSelectPreset(preset.code, preset.symbol)}
-                activeOpacity={0.7}
               >
-                <View style={styles.currencyRowLeft}>
+                {/* Bagian Kiri: Ketuk untuk memilih mata uang aktif */}
+                <TouchableOpacity
+                  style={styles.currencyRowLeft}
+                  onPress={() => handleSelectCurrency(curr.id)}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.currencySymbolBadge}>
-                    <Text style={styles.currencySymbolBadgeText}>{preset.symbol}</Text>
+                    <Text style={styles.currencySymbolBadgeText}>{curr.symbol}</Text>
                   </View>
-                  <View>
-                    <Text style={styles.currencyRowName}>{preset.label}</Text>
-                    <Text style={styles.currencyRowSub}>Kode: {preset.code}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.currencyRowName}>{curr.label}</Text>
+                    <Text style={styles.currencyRowSub}>Kode: {curr.code}</Text>
                   </View>
-                </View>
+                </TouchableOpacity>
 
-                {isSelected ? (
-                  <View style={styles.checkCircle}>
-                    <Check size={16} color={Colors.paperWhite} strokeWidth={3} />
-                  </View>
-                ) : null}
-              </TouchableOpacity>
+                {/* Bagian Kanan: Status Aktif & Aksi Edit / Hapus */}
+                <View style={styles.currencyRightActions}>
+                  {isSelected ? (
+                    <View style={styles.checkCircle}>
+                      <Check size={15} color={Colors.paperWhite} strokeWidth={3} />
+                    </View>
+                  ) : null}
+
+                  {/* Tombol Edit */}
+                  <TouchableOpacity
+                    style={styles.currencyActionIconBtn}
+                    onPress={() => handleOpenEditCurrency(curr)}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Edit2 size={15} color={Colors.pencilGray} />
+                  </TouchableOpacity>
+
+                  {/* Tombol Hapus */}
+                  <TouchableOpacity
+                    style={[styles.currencyActionIconBtn, styles.deleteCurrencyIconBtn]}
+                    onPress={() => handleDeleteCurrency(curr)}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Trash2 size={15} color={Colors.danger} />
+                  </TouchableOpacity>
+                </View>
+              </View>
             );
           })}
 
-          {/* Tombol Kustom Mata Uang */}
+          {/* Tombol Tambah Mata Uang Baru */}
           <View style={{ marginTop: 8 }}>
             <DuolingoButton
-              variant="secondary"
-              title="Gunakan Simbol Lain / Kustom..."
-              icon={<Plus size={18} color={Colors.charcoal} strokeWidth={2.5} />}
-              onPress={() => setIsCustomCurrencyOpen(true)}
+              variant="primary"
+              title="Tambah Mata Uang Baru"
+              icon={<Plus size={18} color={Colors.paperWhite} strokeWidth={2.5} />}
+              onPress={handleOpenAddCurrency}
             />
           </View>
         </ScrollView>
       </SlideBottomSheet>
 
-      {/* MODAL KUSTOM MATA UANG */}
+      {/* MODAL TAMBAH MATA UANG */}
       <SlideBottomSheet
-        visible={isCustomCurrencyOpen}
-        title="Kustom Mata Uang"
-        onClose={() => setIsCustomCurrencyOpen(false)}
+        visible={isAddCurrencyOpen}
+        title="Tambah Mata Uang"
+        onClose={() => setIsAddCurrencyOpen(false)}
       >
         <View style={styles.customModalContent}>
           <FloatingInput
             label="SIMBOL MATA UANG *"
-            value={customSymbol}
-            onChangeText={setCustomSymbol}
-            placeholder="e.g. £, Kr, ৳, S/."
+            value={currencySymbolInput}
+            onChangeText={setCurrencySymbolInput}
+            placeholder="e.g. Rp, $, €, £, Kr, ৳"
             autoFocus
           />
 
           <View style={{ marginTop: 12 }}>
             <FloatingInput
               label="KODE MATA UANG (OPSIONAL)"
-              value={customCode}
-              onChangeText={setCustomCode}
-              placeholder="e.g. GBP, SEK, BDT"
+              value={currencyCodeInput}
+              onChangeText={setCurrencyCodeInput}
+              placeholder="e.g. IDR, USD, EUR, GBP"
               autoCapitalize="characters"
+            />
+          </View>
+
+          <View style={{ marginTop: 12 }}>
+            <FloatingInput
+              label="NAMA MATA UANG (OPSIONAL)"
+              value={currencyLabelInput}
+              onChangeText={setCurrencyLabelInput}
+              placeholder="e.g. Rupiah Indonesia"
             />
           </View>
 
           <View style={{ marginTop: 20 }}>
             <DuolingoButton
               variant="primary"
-              title="Terapkan Mata Uang"
-              onPress={handleSaveCustomCurrency}
+              title="Simpan Mata Uang"
+              onPress={handleSaveNewCurrency}
+            />
+          </View>
+        </View>
+      </SlideBottomSheet>
+
+      {/* MODAL EDIT MATA UANG */}
+      <SlideBottomSheet
+        visible={editingCurrency !== null}
+        title="Edit Mata Uang"
+        onClose={() => setEditingCurrency(null)}
+      >
+        <View style={styles.customModalContent}>
+          <FloatingInput
+            label="SIMBOL MATA UANG *"
+            value={currencySymbolInput}
+            onChangeText={setCurrencySymbolInput}
+            placeholder="e.g. Rp, $, €, £, Kr, ৳"
+            autoFocus
+          />
+
+          <View style={{ marginTop: 12 }}>
+            <FloatingInput
+              label="KODE MATA UANG (OPSIONAL)"
+              value={currencyCodeInput}
+              onChangeText={setCurrencyCodeInput}
+              placeholder="e.g. IDR, USD, EUR, GBP"
+              autoCapitalize="characters"
+            />
+          </View>
+
+          <View style={{ marginTop: 12 }}>
+            <FloatingInput
+              label="NAMA MATA UANG (OPSIONAL)"
+              value={currencyLabelInput}
+              onChangeText={setCurrencyLabelInput}
+              placeholder="e.g. Rupiah Indonesia"
+            />
+          </View>
+
+          <View style={{ marginTop: 20 }}>
+            <DuolingoButton
+              variant="primary"
+              title="Simpan Perubahan"
+              onPress={handleSaveEditCurrency}
             />
           </View>
         </View>
@@ -481,6 +645,25 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.eagerGreen,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  currencyRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  currencyActionIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: Colors.borderLight,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteCurrencyIconBtn: {
+    borderColor: '#ffd6d6',
+    backgroundColor: '#fff5f5',
   },
   customModalContent: {
     paddingHorizontal: 20,

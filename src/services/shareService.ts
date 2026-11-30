@@ -31,9 +31,6 @@ export function getAllProductInfoText(product: Product): string {
   lines.push(product.name);
   lines.push(`Harga: ${currencySymbol} ${formatRupiah(product.price)}`);
   lines.push(`Kategori: ${product.category}`);
-  if (product.stock !== undefined && product.stock !== null) {
-    lines.push(`Stok: ${product.stock}`);
-  }
   if (product.description && product.description.trim()) {
     lines.push('');
     lines.push(product.description.trim());

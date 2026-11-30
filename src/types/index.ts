@@ -3,7 +3,6 @@ export interface Product {
   name: string;
   category: string;
   price: number;
-  stock?: number;
   description: string;
   images: string[];
   primaryImageIndex: number;
@@ -34,8 +33,14 @@ export interface ProductFormData {
   name: string;
   category: string;
   price: number;
-  stock?: number;
   description: string;
   images: string[];
   primaryImageIndex: number;
+}
+
+export interface CurrencyOption {
+  id: string;
+  code: string;
+  symbol: string;
+  label: string;
 }

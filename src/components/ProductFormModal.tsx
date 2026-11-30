@@ -50,7 +50,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [name, setName] = useState('');
   const [category, setCategory] = useState(formCategories[0] || 'Lainnya');
   const [priceStr, setPriceStr] = useState('');
-  const [stockStr, setStockStr] = useState('');
   const [description, setDescription] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
@@ -62,11 +61,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         setName(initialProduct.name);
         setCategory(initialProduct.category || formCategories[0] || 'Lainnya');
         setPriceStr(initialProduct.price ? initialProduct.price.toString() : '');
-        setStockStr(
-          initialProduct.stock !== undefined && initialProduct.stock !== null
-            ? initialProduct.stock.toString()
-            : ''
-        );
         setDescription(initialProduct.description || '');
         setImages(initialProduct.images || []);
         setPrimaryImageIndex(initialProduct.primaryImageIndex || 0);
@@ -74,7 +68,6 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         setName('');
         setCategory(formCategories[0] || 'Lainnya');
         setPriceStr('');
-        setStockStr('');
         setDescription('');
         setImages([]);
         setPrimaryImageIndex(0);
@@ -122,21 +115,12 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       return;
     }
 
-    let stockNum: number | undefined = undefined;
-    if (stockStr.trim()) {
-      const parsedStock = parseInt(stockStr.replace(/[^0-9]/g, ''), 10);
-      if (!isNaN(parsedStock)) {
-        stockNum = parsedStock;
-      }
-    }
-
     setIsSubmitting(true);
     try {
       await onSave({
         name: name.trim(),
         category,
         price: priceNum,
-        stock: stockNum,
         description: description.trim(),
         images,
         primaryImageIndex: Math.min(primaryImageIndex, Math.max(0, images.length - 1)),
@@ -204,28 +188,14 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           })}
         </ScrollView>
 
-        {/* Harga & Stok Row */}
-        <View style={styles.rowTwoCols}>
-          <View style={{ flex: 1.2, marginRight: 8 }}>
-            <FloatingInput
-              label={`HARGA (${currencySymbol.trim()}) *`}
-              value={priceStr ? formatRupiah(parseInt(priceStr.replace(/[^0-9]/g, '') || '0', 10)) : ''}
-              onChangeText={(text) => setPriceStr(text.replace(/[^0-9]/g, ''))}
-              keyboardType="numeric"
-              prefix={`${currencySymbol} `}
-            />
-          </View>
-
-          <View style={{ flex: 0.8, marginLeft: 8 }}>
-            <FloatingInput
-              label="STOK (OPSIONAL)"
-              value={stockStr}
-              onChangeText={(text) => setStockStr(text.replace(/[^0-9]/g, ''))}
-              keyboardType="numeric"
-              placeholder="0"
-            />
-          </View>
-        </View>
+        {/* Harga Produk */}
+        <FloatingInput
+          label={`HARGA (${currencySymbol.trim()}) *`}
+          value={priceStr ? formatRupiah(parseInt(priceStr.replace(/[^0-9]/g, '') || '0', 10)) : ''}
+          onChangeText={(text) => setPriceStr(text.replace(/[^0-9]/g, ''))}
+          keyboardType="numeric"
+          prefix={`${currencySymbol} `}
+        />
 
         {/* Deskripsi Produk */}
         <FloatingInput

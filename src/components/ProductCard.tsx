@@ -327,12 +327,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <View style={styles.categoryBadge}>
                 <Text style={styles.categoryText}>{product.category}</Text>
               </View>
-
-              {product.stock !== undefined && (
-                <Text style={styles.stockText}>
-                  Stok: <Text style={styles.stockNumber}>{product.stock}</Text>
-                </Text>
-              )}
             </View>
 
             <Text style={styles.priceText}>
@@ -492,14 +486,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: Colors.pencilGray,
-  },
-  stockText: {
-    fontSize: 12,
-    color: Colors.pencilGray,
-  },
-  stockNumber: {
-    fontWeight: '700',
-    color: Colors.nightInk,
   },
   priceText: {
     fontSize: 15,
