@@ -100,15 +100,38 @@ async function prepareImagesInCache(images: string[]): Promise<string[]> {
 }
 
 /**
- * Bagikan produk beserta SEMUA gambar sampel dan teks deskripsi murni apa adanya
+ * Format teks yang dibagikan saat share produk (Nama, Harga dengan mata uang dinamis, dan Deskripsi asli)
+ */
+export function getProductShareText(product: Product): string {
+  const { currencySymbol } = useSettingsStore.getState();
+  const priceFormatted = `${currencySymbol} ${formatRupiah(product.price)}`;
+  const desc = product.description ? product.description.trim() : '';
+  const name = product.name ? product.name.trim() : '';
+
+  const lines: string[] = [];
+  if (name) {
+    lines.push(name);
+  }
+  lines.push(`Harga: ${priceFormatted}`);
+
+  if (desc) {
+    lines.push('');
+    lines.push(desc);
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Bagikan produk beserta SEMUA gambar sampel dan teks produk (Nama, Harga & Deskripsi)
  */
 export async function shareProduct(product: Product): Promise<void> {
-  const descriptionText = product.description ? product.description.trim() : product.name;
+  const shareText = getProductShareText(product);
   const rawImages = product.images || [];
 
-  // Salin teks deskripsi ke clipboard terlebih dahulu sebagai backup jika aplikasi penerima hanya menerima gambar
+  // Salin teks ke clipboard terlebih dahulu sebagai backup jika aplikasi penerima hanya menerima gambar
   try {
-    await Clipboard.setStringAsync(descriptionText);
+    await Clipboard.setStringAsync(shareText);
   } catch {
     // non-fatal
   }
@@ -121,7 +144,7 @@ export async function shareProduct(product: Product): Promise<void> {
         await NativeShare.open({
           title: product.name,
           urls: cachedImages,
-          message: descriptionText,
+          message: shareText,
           failOnCancel: false,
         });
         return;
@@ -148,7 +171,7 @@ export async function shareProduct(product: Product): Promise<void> {
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
         if (Platform.OS === 'android') {
-          ToastAndroid.show('Teks deskripsi disalin ke papan klip!', ToastAndroid.SHORT);
+          ToastAndroid.show('Teks produk & harga disalin ke papan klip!', ToastAndroid.SHORT);
         }
         await Sharing.shareAsync(primaryUri, {
           dialogTitle: `Bagikan ${product.name}`,
@@ -157,12 +180,12 @@ export async function shareProduct(product: Product): Promise<void> {
         });
       } else {
         await RNShare.share({
-          message: descriptionText,
+          message: shareText,
         });
       }
     } else {
       await RNShare.share({
-        message: descriptionText,
+        message: shareText,
       });
     }
   } catch (error: any) {
