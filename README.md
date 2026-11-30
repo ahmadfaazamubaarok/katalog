@@ -29,7 +29,7 @@ Katalog adalah aplikasi mobile katalog produk dagangan pribadi yang dibangun men
   - Impor kembali kapan pun dibutuhkan.
 - 📦 **APK Android Super Ringan**:
   - Khusus arsitektur modern `arm64-v8a` dengan optimasi R8/ProGuard dan resource shrinking (~30 MB).
-  - [Download APK Langsung](https://expo.dev/artifacts/eas/aGtceL_Rk2ccKYEooSR_OyGjsq8W58yyi0CaAUqIOaE.apk)
+  - [Download APK Langsung](https://expo.dev/artifacts/eas/lPcUP_SlMrGRTg0siqW5F9LytYpQmHLKjoZ67LMZx_Q.apk)
 
 ---
 
